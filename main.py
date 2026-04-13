@@ -1,5 +1,5 @@
-from fastapi import FastAPI, HTTPException
-from schemas import Product, ProductCreate
+from fastapi import FastAPI, HTTPException, Depends, Header
+from schemas import Product, ProductCreate, User
 
 app =FastAPI(title="My API", description="This is my API built with FastAPI", version="1.0.0")
 
@@ -84,10 +84,23 @@ servicess = {
     
 #     return {"id": product_id, **item}
 
+#A fake databasse of allowed tokens
+VALID_TOKENS = {"super-secret-key": "admin_user"}
 
+
+# --- THE DEPENDENCY ---
+def get_current_user(x_token: str = Header(None)):
+    if x_token not in VALID_TOKENS:
+        raise HTTPException(status_code=401, detail="Invalid token")
+        
+    # return User(username=VALID_TOKENS[token])
+    return User(
+        username=VALID_TOKENS[x_token], 
+        email="admin@example.com"
+    )
 # Our in-memory "database"
 products = {
-    1: {"name": "Mouse", "price": 10.99},
+    1: {"name": "Mouse", "price": 10.99}
 }
 
 @app.post("/products/", response_model=Product)
@@ -121,10 +134,23 @@ def update_product(product_id: int, product_update: ProductCreate):
     return {"id": product_id, **products[product_id]}
 
 
-@app.delete("/products/{product_id}")
-def delete_product(product_id: int):
-    if product_id not in products:
-        raise HTTPException(status_code=404, detail="Product not found")
+# @app.delete("/products/{product_id}")
+# def delete_product(product_id: int):
+#     if product_id not in products:
+#         raise HTTPException(status_code=404, detail="Product not found")
     
+#     del products[product_id]
+#     return {"message": "Product deleted successfully"}
+@app.delete("/products/{product_id}")
+def delete_product(
+    product_id: int, 
+    current_user: User = Depends(get_current_user) # Type it here!
+):
+    # Now you can use dot notation! (current_user.username)
+    print(f"User {current_user.username} is authorized.")
+    
+    if product_id not in products:
+        raise HTTPException(status_code=404)
+        
     del products[product_id]
-    return {"message": "Product deleted successfully"}
+    return {"message": f"Deleted by {current_user.username}"}
